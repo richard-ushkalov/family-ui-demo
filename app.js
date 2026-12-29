@@ -73,7 +73,7 @@ function launch(){
  if(!navigator.onLine)return offline();
  render('launch',`<div class="login scroll">
  <div class="who">${icon('avatar',1.65)}<h1>${escapeHtml(profile.name)}</h1></div>
- <div class="challenge"><h2>Введите код ${escapeHtml(demoCode)}</h2>
+ <div class="challenge" role="group" aria-label="Демонстрация входа">
  <div class="indicators" aria-live="polite"></div><p id="feedback" role="status"></p></div>
  <div class="digits">${'123456789'.split('').map(digitButton).join('')}
  <button data-act="demoEnter">Войти</button>${digitButton('0')}<button data-act="eraseDigit" aria-label="Стереть">${icon('erase')}</button></div>
@@ -92,7 +92,7 @@ function clearCode(){progress=0;paint();if($('#feedback'))$('#feedback').textCon
 // The keypad retains only the number of matching steps. No credential field or transmitted digits.
 function step(d){
  if(progress>=demoCode.length||!$('.login'))return;
- if(d!==demoCode[progress]){clearCode();$('#feedback').textContent='Попробуйте снова · '+demoCode;return}
+ if(d!==demoCode[progress]){clearCode();$('#feedback').textContent='Попробуйте снова';return}
  $('#feedback').textContent='';progress++;paint();if(progress===demoCode.length)enterDemo()
 }
 async function enterDemo(){
@@ -254,7 +254,7 @@ function editSettings(group){
   ? Object.entries(profileFields).map(([k,label])=>field(k,label,profile[k])).join('')+field('code','Код для макета · 4 цифры',demoCode,'maxlength="4" inputmode="numeric"')
   : topics.map((title,i)=>field('topic'+i,'Пункт '+(i+1),title,'maxlength="36"')).join('')+
    `<label>Приветствие помощника<textarea rows="4" name="greeting" maxlength="400">${escapeHtml(greeting)}</textarea></label>`;
- modal(account?'Профиль и вход':'Главная и чат',account?'Код виден на экране входа. Укажите только тестовые данные.':'Названия меняются, порядок и действия кнопок сохраняются.',`<div class="editor">${controls}</div><button data-act="apply" data-kind="${group}">Сохранить</button>`);
+ modal(account?'Профиль и вход':'Главная и чат',account?'Используйте только вымышленные данные. Код служит для проверки макета.':'Названия меняются, порядок и действия кнопок сохраняются.',`<div class="editor">${controls}</div><button data-act="apply" data-kind="${group}">Сохранить</button>`);
  sheet.scrollTop=0
 }
 function applySettings(btn){

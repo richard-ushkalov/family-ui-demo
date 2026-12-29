@@ -208,7 +208,7 @@ aside{display:none}
 .login{display:grid;grid-template-rows:minmax(7rem,1fr) auto clamp(12rem,41%,22rem);justify-items:center;text-align:center;padding:0 0 max(2rem,var(--bottom));color:#161719;background:var(--paper)}
 .who{align-self:start;margin-top:clamp(1.5rem,12.7dvh,7rem);padding:0 1.5rem}
 .who .avatarIcon{margin:0 auto 1rem;width:2.55rem;height:2.55rem}
-.who h1,.challenge h2{font-size:.875rem;line-height:1.25rem;font-weight:600;overflow-wrap:anywhere}
+.who h1{font-size:.875rem;line-height:1.25rem;font-weight:600;overflow-wrap:anywhere}
 .indicators{display:flex;gap:1.45rem;justify-content:center;margin:1.1rem 0 0}
 .indicators i{background:#96a3b6;width:.75rem;height:.75rem;border-radius:50%}
 .indicators .on{background:var(--blue)}
