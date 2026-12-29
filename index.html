@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#154194">
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; form-action 'none'; base-uri 'none'">
+<title>Семья · Демо</title>
+<link rel="icon" href="assets/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="phone" aria-label="Мобильный прототип">
+ <div id="view"></div>
+ <button id="demo" data-act="tools">Демо · Тестовые данные <span aria-hidden="true">⌄</span></button>
+ <div id="overlay" hidden><section role="dialog" aria-modal="true" aria-labelledby="sheetTitle" id="sheet"></section></div>
+ <div id="toast" role="status" hidden></div>
+</main>
+<aside aria-label="Навигация по макету">
+ <div class="eyebrow">Мобильный прототип</div>
+ <h1>Семья</h1>
+ <nav id="jump">
+ <button data-go="launch">Запуск и вход</button>
+ <button data-go="home">Главная</button>
+ <button data-go="chat">Помощник</button>
+ <button data-go="family">Семья и дети</button>
+ <button data-go="child">Карточка ребёнка</button>
+ </nav>
+ <p>Переходите между экранами или пройдите путь из видео через чат с помощником.</p>
+ <small>Демо · Данные вымышлены</small>
+</aside>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body></html>
