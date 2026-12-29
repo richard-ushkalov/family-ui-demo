@@ -72,11 +72,11 @@ function launch(){
  unlocked=false;progress=0;answered=false;draft='';origin='home';familyY=0;selected=0;
  if(!navigator.onLine)return offline();
  render('launch',`<div class="login scroll">
- <div class="who"><img width="66" height="66" src="assets/icon-192.png" alt=""><h1>${escapeHtml(profile.name)}</h1><p>Демонстрационный профиль</p></div>
- <div class="challenge"><h2>Введите демо-код <strong>${escapeHtml(demoCode)}</strong></h2>
- <div class="indicators" aria-live="polite"></div><p id="feedback" role="status">Используйте только код с экрана</p></div>
- <div class="digits">${'123456789'.split('').map(digitButton).join('')}<button data-act="clearCode" aria-label="Сбросить код">Сброс</button>${digitButton('0')}<button data-act="eraseDigit" aria-label="Стереть">⌫</button></div>
- <button class="light" data-act="demoEnter">Войти с демо-кодом</button>
+ <div class="who">${icon('avatar',1.65)}<h1>${escapeHtml(profile.name)}</h1></div>
+ <div class="challenge"><h2>Введите код ${escapeHtml(demoCode)}</h2>
+ <div class="indicators" aria-live="polite"></div><p id="feedback" role="status"></p></div>
+ <div class="digits">${'123456789'.split('').map(digitButton).join('')}
+ <button data-act="demoEnter">Войти</button>${digitButton('0')}<button data-act="eraseDigit" aria-label="Стереть">${icon('erase')}</button></div>
  </div>`);
  clearCode()
  const ticket=generation;
@@ -88,7 +88,7 @@ function paint(){
  row.innerHTML=Array.from(demoCode,(_,i)=>'<i class="'+(i<progress?'on':'')+'"></i>').join('');
  row.setAttribute('aria-label','Введено '+progress+' из '+demoCode.length)
 }
-function clearCode(){progress=0;paint();if($('#feedback'))$('#feedback').textContent='Используйте только код с экрана'}
+function clearCode(){progress=0;paint();if($('#feedback'))$('#feedback').textContent=''}
 // The keypad retains only the number of matching steps. No credential field or transmitted digits.
 function step(d){
  if(progress>=demoCode.length||!$('.login'))return;
@@ -204,9 +204,11 @@ try{
  const saved=JSON.parse(localStorage.getItem(storageKey));
  if(saved?.source===JSON.stringify(DEMO.children)&&Array.isArray(saved.children)&&saved.children.every(c=>typeof c?.name==='string'))children=saved.children
  const settings=JSON.parse(localStorage.getItem(settingsKey));
- if(settings?.source===defaults){
+ // A change to the default code must not reset a locally edited name or menu.
+ const previous=settings?.source?JSON.parse(settings.source):null;
+ if(previous&&JSON.stringify({...previous,demoCode:DEMO.demoCode})===defaults){
   for(const key of Object.keys(profileFields))if(typeof settings.profile?.[key]==='string')profile[key]=settings.profile[key];
-  if(/^\d{4}$/.test(settings.code))demoCode=settings.code;
+  if(/^\d{4}$/.test(settings.code)&&settings.code!==previous.demoCode)demoCode=settings.code;
   if(typeof settings.greeting==='string')greeting=settings.greeting;
   if(Array.isArray(settings.topics)&&settings.topics.length===DEMO.topics.length&&settings.topics.every(t=>typeof t==='string'))topics=settings.topics;
  }
@@ -227,9 +229,9 @@ function dataScreen(){
  const page=render('data',`<header class="webbar"><button data-go="home">Готово</button></header>
  <div class="scroll web hub">
  <h1>Данные</h1>
- <p>Настройки демо сохраняются в этом браузере. Используйте вымышленные сведения.</p>
+ <p>Изменения сохраняются в этом браузере. Используйте вымышленные сведения.</p>
  <div class="panel">
- ${row('data-group="account"','Профиль и вход',profile.name+' · Демо-код '+demoCode)}
+ ${row('data-group="account"','Профиль и вход',profile.name+' · Код '+demoCode)}
  ${row('data-group="content"','Главная и чат','Пункты меню и приветствие')}
  </div>
  <h2>Дети <span>${children.length}</span></h2>
@@ -241,7 +243,7 @@ function dataScreen(){
  <div class="panel">
  ${!matchMedia('(display-mode:standalone)').matches?row('data-act="install"','Установить на Android'):''}
  ${row('data-act="reset"','Вернуть исходные данные')}
- ${row('data-go="launch"','Выйти из демо')}
+ ${row('data-go="launch"','Выйти')}
  </div></div>`);
  page.querySelector('.hub').scrollTop=y
 }
@@ -249,7 +251,7 @@ function editSettings(group){
  const account=group==='account';
  const field=(key,label,value,attributes='maxlength="90"')=>`<label>${label}<input name="${key}" value="${escapeHtml(value)}" autocomplete="off" ${attributes}></label>`;
  const controls=account
-  ? Object.entries(profileFields).map(([k,label])=>field(k,label,profile[k])).join('')+field('code','Открытый демо-код · 4 цифры',demoCode,'maxlength="4" inputmode="numeric"')
+  ? Object.entries(profileFields).map(([k,label])=>field(k,label,profile[k])).join('')+field('code','Код для макета · 4 цифры',demoCode,'maxlength="4" inputmode="numeric"')
   : topics.map((title,i)=>field('topic'+i,'Пункт '+(i+1),title,'maxlength="36"')).join('')+
    `<label>Приветствие помощника<textarea rows="4" name="greeting" maxlength="400">${escapeHtml(greeting)}</textarea></label>`;
  modal(account?'Профиль и вход':'Главная и чат',account?'Код виден на экране входа. Укажите только тестовые данные.':'Названия меняются, порядок и действия кнопок сохраняются.',`<div class="editor">${controls}</div><button data-act="apply" data-kind="${group}">Сохранить</button>`);
@@ -342,7 +344,7 @@ function child(load=false){
  }
 }
 function go(name,quick=false){
- if(!unlocked&&name!=='launch')return toast('Для просмотра введите показанный демо-код');
+ if(!unlocked&&name!=='launch')return toast('Нажмите «Войти» для просмотра');
  if(quick){origin='home';familyY=0}
  if(name==='data')return dataScreen();
  if(name==='launch')launch();
@@ -371,7 +373,7 @@ function back(){
 const actions={
  dismiss:hideSheet,hide:()=>$('#toast').hidden=true,back,
  closeweb:()=>origin==='chat'?chat():origin==='data'?dataScreen():home(),
- menu:()=>modal(profile.name,'Демонстрационный профиль',shortcuts()+route('data','Данные')+route('launch','Выйти из демо')),
+ menu:()=>modal(profile.name,'',shortcuts()+route('data','Данные')+route('launch','Выйти')),
  alerts:()=>modal('Уведомления',profile.notifications),
  services:()=>modal('Услуги','',route('family','Семья и дети')+services.map(([title])=>info(title)).join('')),
  payments:()=>modal('Платежи',profile.balance+'\n'+profile.vehicles),
@@ -390,7 +392,7 @@ const actions={
   const ok=await available();
   if(ticket!==generation)return;
   if(ok)launch();else{offline();toast('Соединение пока недоступно')}
- },eraseDigit:()=>{progress=Math.max(0,progress-1);paint()},clearCode:()=>clearCode(),demoEnter:()=>enterDemo(),
+ },eraseDigit:()=>{progress=Math.max(0,progress-1);paint();$('#feedback').textContent=''},demoEnter:()=>enterDemo(),
  problem:()=>modal('Проблема с данными','Откройте раздел «Семья и дети», чтобы посмотреть данные ребёнка.',route('family','Семья и дети')),
  missing:()=>{answered=false;chat()},
  retry:()=>toast('Сведения о недвижимости не найдены'),
