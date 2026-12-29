@@ -44,8 +44,8 @@ function render(name,markup,animated=false){
  if(old&&animated)setTimeout(()=>old.remove(),350);
  return page
 }
-const profile=DEMO.profile;
-const demoCode=String(DEMO.demoCode);
+let profile={...DEMO.profile};
+let demoCode=String(DEMO.demoCode);
 let unlocked=false,progress=0,installEvent=null;
 const fromDisk=location.protocol==='file:';
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvent=e});
@@ -53,12 +53,6 @@ window.addEventListener('appinstalled',()=>{installEvent=null;hideSheet();toast(
 function installApp(){
  if(installEvent){installEvent.prompt();installEvent=null;hideSheet();return}
  modal('Установка на Android',fromDisk?'Для установки откройте опубликованную страницу в Chrome.':'В Chrome откройте меню ⋮ и выберите «Добавить на главный экран» → «Установить». Перед первым запуском подключитесь к интернету.')
-}
-function tools(){
- modal('Семья · Демо','Макет с вымышленными данными. Не вводите личные сведения.' ,
- (unlocked?route('family','Семья и дети · '+children.length)+'<button data-act="add">Добавить ребёнка</button><button data-act="reset">Сбросить изменения карточек</button>':'')+
- (!matchMedia('(display-mode:standalone)').matches?'<button data-act="install">Установить на Android</button>':'')+
- (unlocked?route('launch','Выйти из демо'):''))
 }
 function offline(){
  unlocked=false;
@@ -126,10 +120,10 @@ function home(animate=false){
  <button data-act="menu">${icon('avatar',1.45)}<span class="userName">${escapeHtml(profile.name)}</span> ${icon('arrow',2.4)}</button>
  <button data-go="chat" aria-label="Поиск">${icon('search',1.9)}</button>
  <button aria-label="Уведомления" data-act="alerts">${icon('bell',1.5)}</button>
- <button data-act="tools" aria-label="Настройки демо">•••</button>
+ <button data-go="data" aria-label="Настройки">•••</button>
  </header>
  <div class="scroll">
- <div class="topics horizontal">${DEMO.topics.map(escapeHtml).map(t=>t==='Семья и дети'?route('family',t):info(t)).join('')}</div>
+ <div class="topics horizontal">${topics.map((t,i)=>DEMO.topics[i]==='Семья и дети'?route('family',escapeHtml(t)):info(escapeHtml(t))).join('')}${route('data','Данные')}</div>
  <div class="stories horizontal">${stories.map(([title,img],i)=>`<button data-story="${i}" aria-label="${title}">${i===3?'<span class="partial">Оформите<br>налоговый<br>вычет</span>':'<img alt="" src="'+img+'">'}</button>`).join('')}</div>
  <button class="balance" data-act="payments"><b>${escapeHtml(profile.balance)}</b>${escapeHtml(profile.vehicles)}</button>
  <div class="home-content">
@@ -163,7 +157,7 @@ function historyHTML(){
  <div class="row react"><div class="bubble"><p><b>Сведения о недвижимости не найдены</b></p><p>Обратитесь в <span>Росреестр</span></p></div>${reactions}</div>
  ${answered?'':'<div class="row options"><button data-act="retry">Попробовать снова</button></div>'}
  <div class="day">сегодня</div>
- <div class="row ${answered?'':'react'}"><div class="bubble" style="max-width:${answered?'91%':'73%'}">${escapeHtml(DEMO.greeting)}</div>${answered?'':reactions}</div>
+ <div class="row ${answered?'':'react'}"><div class="bubble" style="max-width:${answered?'91%':'73%'}">${escapeHtml(greeting)}</div>${answered?'':reactions}</div>
  ${answered?`<div class="row ask"><div class="bubble">${escapeHtml(query)}</div></div>
  <div class="row react"><div class="bubble">Что вас интересует?</div>${reactions}</div>
  <div class="row options"><button data-go="family">Раздел «Семья и дети»</button><button data-act="problem">Проблема с данными</button><button data-act="missing">Нет нужного ответа</button></div>`:''}`
@@ -199,20 +193,96 @@ const skeleton='<div class="panel skeleton"><div class="cardhead"><i></i><i></i>
 const label=(title,value)=>`<p>${title}</p>${value}`;
 const card=(title,value,action='')=>`<${action?'button':'div'} class="panel" ${action}><div class="cardhead"><h3>${title}</h3>${action?icon('arrow',2):''}</div><div class="cardbody">${value}</div></${action?'button':'div'}>`;
 const storageKey='family-demo:children:v1';
+const settingsKey='family-demo:settings:v2';
+const defaults=JSON.stringify({...DEMO,children:undefined});
 let children=DEMO.children.slice(),selected=0,editing=-1;
 const show=value=>escapeHtml(value||'Нет данных');
-const fields={name:'Фамилия и имя',patronymic:'Отчество',date:'Дата рождения',birth:'Свидетельство о рождении',issue:'Дата выдачи',snils:'СНИЛС',inn:'ИНН',paternity:'Свидетельство об отцовстве',paternityIssue:'Дата выдачи',address:'Адрес регистрации'};
+const fields={name:'Фамилия и имя',patronymic:'Отчество',date:'Дата рождения',birth:'Свидетельство о рождении',issue:'Дата выдачи свидетельства о рождении',snils:'СНИЛС',inn:'ИНН',paternity:'Свидетельство об отцовстве',paternityIssue:'Дата выдачи свидетельства об отцовстве',address:'Адрес регистрации'};
+const profileFields={name:'Имя в профиле',balance:'Начисления',vehicles:'Транспорт',notifications:'Уведомления',familyStatus:'Статус многодетной семьи'};
+let greeting=DEMO.greeting,topics=DEMO.topics.slice();
 try{
  const saved=JSON.parse(localStorage.getItem(storageKey));
  if(saved?.source===JSON.stringify(DEMO.children)&&Array.isArray(saved.children)&&saved.children.every(c=>typeof c?.name==='string'))children=saved.children
+ const settings=JSON.parse(localStorage.getItem(settingsKey));
+ if(settings?.source===defaults){
+  for(const key of Object.keys(profileFields))if(typeof settings.profile?.[key]==='string')profile[key]=settings.profile[key];
+  if(/^\d{4}$/.test(settings.code))demoCode=settings.code;
+  if(typeof settings.greeting==='string')greeting=settings.greeting;
+  if(Array.isArray(settings.topics)&&settings.topics.length===DEMO.topics.length&&settings.topics.every(t=>typeof t==='string'))topics=settings.topics;
+ }
 }catch{}
 function persist(){
  try{
-  localStorage.setItem(storageKey,JSON.stringify({source:JSON.stringify(DEMO.children),children}));return true
+  localStorage.setItem(storageKey,JSON.stringify({source:JSON.stringify(DEMO.children),children}));
+  localStorage.setItem(settingsKey,JSON.stringify({source:defaults,profile,code:demoCode,greeting,topics}));
+  return true
  }catch{return false}
 }
 function records(c){
  return [['Свидетельство о рождении',c.birth,c.issue],['СНИЛС',c.snils],['ИНН',c.inn],['Свидетельство об отцовстве',c.paternity,c.paternityIssue]]
+}
+function dataScreen(){
+ const y=current==='data'?$('.hub')?.scrollTop||0:0;
+ const row=(action,title,subtitle='')=>`<button ${action}><span>${escapeHtml(title)}${subtitle?'<small>'+escapeHtml(subtitle)+'</small>':''}</span>${icon('arrow',2)}</button>`;
+ const page=render('data',`<header class="webbar"><button data-go="home">Готово</button></header>
+ <div class="scroll web hub">
+ <h1>Данные</h1>
+ <p>Настройки демо сохраняются в этом браузере. Используйте вымышленные сведения.</p>
+ <div class="panel">
+ ${row('data-group="account"','Профиль и вход',profile.name+' · Демо-код '+demoCode)}
+ ${row('data-group="content"','Главная и чат','Пункты меню и приветствие')}
+ </div>
+ <h2>Дети <span>${children.length}</span></h2>
+ <div class="panel">
+ ${children.map((c,i)=>row('data-change="'+i+'"',c.name,c.date)).join('')}
+ <button class="link" data-act="add"><span>＋ Добавить ребёнка</span></button>
+ </div>
+ <button class="link previewKids" data-act="preview">Посмотреть раздел «Семья и дети»</button>
+ <div class="panel">
+ ${!matchMedia('(display-mode:standalone)').matches?row('data-act="install"','Установить на Android'):''}
+ ${row('data-act="reset"','Вернуть исходные данные')}
+ ${row('data-go="launch"','Выйти из демо')}
+ </div></div>`);
+ page.querySelector('.hub').scrollTop=y
+}
+function editSettings(group){
+ const account=group==='account';
+ const field=(key,label,value,attributes='maxlength="90"')=>`<label>${label}<input name="${key}" value="${escapeHtml(value)}" autocomplete="off" ${attributes}></label>`;
+ const controls=account
+  ? Object.entries(profileFields).map(([k,label])=>field(k,label,profile[k])).join('')+field('code','Открытый демо-код · 4 цифры',demoCode,'maxlength="4" inputmode="numeric"')
+  : topics.map((title,i)=>field('topic'+i,'Пункт '+(i+1),title,'maxlength="36"')).join('')+
+   `<label>Приветствие помощника<textarea rows="4" name="greeting" maxlength="400">${escapeHtml(greeting)}</textarea></label>`;
+ modal(account?'Профиль и вход':'Главная и чат',account?'Код виден на экране входа. Укажите только тестовые данные.':'Названия меняются, порядок и действия кнопок сохраняются.',`<div class="editor">${controls}</div><button data-act="apply" data-kind="${group}">Сохранить</button>`);
+ sheet.scrollTop=0
+}
+function applySettings(btn){
+ const inputs=[...sheet.querySelectorAll('.editor input,.editor textarea')];
+ for(const input of inputs){
+  const code=input.name==='code';
+  if(!input.value.trim()||(code&&!/^\d{4}$/.test(input.value))){
+   input.focus();input.scrollIntoView({block:'center'});
+   toast(code?'Укажите четыре цифры':'Заполните поле');return
+  }
+ }
+ const values=Object.fromEntries(inputs.map(input=>[input.name,input.value.trim()]));
+ if(btn.dataset.kind==='account'){
+  for(const key of Object.keys(profileFields))profile[key]=values[key];
+  demoCode=values.code
+ }else{
+  topics=topics.map((_,i)=>values['topic'+i]);greeting=values.greeting
+ }
+ savedChanges()
+}
+function savedChanges(){
+ const saved=persist();dataScreen();
+ toast(saved?'Изменения сохранены':'Изменения действуют до закрытия страницы',1200)
+}
+function resetSettings(){
+ profile={...DEMO.profile};demoCode=String(DEMO.demoCode);
+ topics=DEMO.topics.slice();greeting=DEMO.greeting;
+ children=DEMO.children.slice();selected=0;
+ try{localStorage.removeItem(storageKey);localStorage.removeItem(settingsKey)}catch{}
+ dataScreen()
 }
 function editor(index){
  editing=index;
@@ -225,30 +295,25 @@ function saveChild(){
  const c=Object.fromEntries([...sheet.querySelectorAll('input')].map(e=>[e.name,e.value.trim()]));
  if(!c.name){sheet.querySelector('input').focus();toast('Укажите вымышленные фамилию и имя');return}
  selected=editing<0?children.length:editing;children[selected]=c;
- const saved=persist();
- if(editing>=0){child()}else{
-  family();
-  const added=$('[data-kid="'+selected+'"]');
-  added.scrollIntoView({block:'center'});familyY=$('.web').scrollTop
- }
- toast(saved?'Карточка сохранена на устройстве':'Карточка доступна до закрытия страницы')
+ savedChanges()
+ const updated=$('[data-change="'+selected+'"]');
+ updated?.scrollIntoView({block:'nearest'})
 }
 const familyTop=`<h1>Документы и данные</h1><button class="select" data-act="choose">Семья и дети${icon('arrow',2)}</button>`;
 function familyList(){return `<div class="dash request">Запросите на себя и детей данные о рождении, перемене имени, отцовстве, сведения о браках и разводах, если они не загрузились автоматически<button class="link" data-act="request">Запросить</button></div>
  <h2>Брак и развод</h2><button class="link manual" data-act="manual">${icon('arrow',2)}Добавить вручную</button>
  <h2>Дети</h2>
- <div class="panel notice"><b>Учётная запись ребёнка</b><p>Сначала заведите карточку ребёнка в своём личном кабинете. После подтверждения данных появится возможность создать его учётную запись. Добавить карточку онлайн может родитель ребёнка с российским свидетельством о рождении</p><button class="link" data-act="guide">Подробная инструкция</button></div>
+ ${children.length?'':'<p class="emptyKids">Нет данных</p>'}
  ${children.map((c,i)=>card(escapeHtml(c.name),label('Дата рождения',show(c.date))+label('Свидетельство о рождении',show(c.birth)),'data-kid="'+i+'"')).join('')}
- <div class="dash"><h3>Карточка ребёнка</h3><p>Добавьте информацию о ребёнке, реквизиты свидетельства о рождении и отправьте на проверку в загс</p><button class="link" data-act="add">Добавить</button></div>
  <div class="dash"><h3>Статус многодетной семьи</h3><p>${escapeHtml(profile.familyStatus)}</p><button class="link" data-info="Статус многодетной семьи">Проверить</button></div>`}
 function detail(){
  const c=children[selected];
- return `<button class="back link" data-act="back">${icon('back',2)}Назад</button><h1>${escapeHtml(c.name)}<br>${escapeHtml(c.patronymic)}</h1><button class="settings link" data-act="edit">Настроить профиль</button>`
+ return `<button class="back link" data-act="back">${icon('back',2)}Назад</button><h1>${escapeHtml(c.name)}<br>${escapeHtml(c.patronymic)}</h1>`
 }
 function docsList(){
  const c=children[selected];
  return records(c).map(([name,value,date],i)=>card(name,'<b>'+show(value)+'</b>'+(date?label('Дата выдачи',show(date)):''),i===1?'':'data-record="'+i+'"')).join('')+`
- <h2>Адреса</h2><button class="settings link" data-act="edit">Редактировать</button>
+ <h2>Адреса</h2>
  ${card('Адрес регистрации',show(c.address))}`
 }
 function web(name,content){
@@ -268,7 +333,7 @@ function family(load=false,restore=false){
  }
 }
 function child(load=false){
- if(!children.length)return editor(-1);
+ if(!children.length){hideSheet();return toast('Нет карточек детей')}
  if(!children[selected])selected=0;
  const area=web('child',load?'<button class="link back" data-act="back">'+icon('back')+'Назад</button><div class="placeholder"></div>'+skeleton.repeat(3):detail()+docsList());
  if(load){
@@ -279,6 +344,7 @@ function child(load=false){
 function go(name,quick=false){
  if(!unlocked&&name!=='launch')return toast('Для просмотра введите показанный демо-код');
  if(quick){origin='home';familyY=0}
+ if(name==='data')return dataScreen();
  if(name==='launch')launch();
  if(name==='home')home();
  if(name==='chat'){
@@ -298,24 +364,26 @@ function back(){
  if(!overlay.hidden)return hideSheet();
  if(current==='child')return family(false,true);
  if(current==='family'&&origin==='chat')return chat();
+ if(current==='family'&&origin==='data')return dataScreen();
  if(!unlocked)return;
  home()
 }
 const actions={
  dismiss:hideSheet,hide:()=>$('#toast').hidden=true,back,
- closeweb:()=>origin==='chat'?chat():home(),
- menu:()=>modal(profile.name,'Демонстрационный профиль',route('launch','Запуск и вход')+shortcuts()),
+ closeweb:()=>origin==='chat'?chat():origin==='data'?dataScreen():home(),
+ menu:()=>modal(profile.name,'Демонстрационный профиль',shortcuts()+route('data','Данные')+route('launch','Выйти из демо')),
  alerts:()=>modal('Уведомления',profile.notifications),
  services:()=>modal('Услуги','',route('family','Семья и дети')+services.map(([title])=>info(title)).join('')),
  payments:()=>modal('Платежи',profile.balance+'\n'+profile.vehicles),
  about:()=>modal('Помощник','В этом макете чат работает по сценарию из видео. Введите «Семья и дети» или нажмите стрелку отправки.',route('family','Раздел «Семья и дети»')),
  gpt:el=>el.setAttribute('aria-checked',gpt=!gpt),send,
  vote:el=>{const before=el.getAttribute('aria-pressed');el.parentElement.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed','false'));el.setAttribute('aria-pressed',before==='false')},
- tools,install:installApp,add:()=>editor(-1),edit:()=>editor(selected),save:saveChild,
- del:()=>modal('Убрать карточку?',children[selected].name,'<button data-act="confirmDelete">Убрать с этого устройства</button>'),
- confirmDelete:()=>{children.splice(selected,1);selected=0;persist();family(false,true)},
- reset:()=>modal('Восстановить исходные данные?','Локальные изменения карточек будут сброшены.','<button data-act="confirmReset">Восстановить</button>'),
- confirmReset:()=>{children=DEMO.children.slice();selected=0;try{localStorage.removeItem(storageKey)}catch{} family()},
+ install:installApp,add:()=>editor(-1),save:saveChild,apply:applySettings,
+ preview:()=>{origin='data';family();$('.web h2:nth-of-type(2)').scrollIntoView({block:'start'})},
+ del:()=>modal('Убрать карточку?',children[editing].name,'<button data-act="confirmDelete">Убрать с этого устройства</button>'),
+ confirmDelete:()=>{children.splice(editing,1);selected=0;savedChanges()},
+ reset:()=>modal('Вернуть исходные данные?','Профиль, код, меню, приветствие и карточки детей вернутся к исходным значениям.','<button data-act="confirmReset">Восстановить</button>'),
+ confirmReset:resetSettings,
  retryLogin:async el=>{
   const ticket=generation;
   el.disabled=true;el.textContent='Проверяем сеть…';
@@ -328,8 +396,7 @@ const actions={
  retry:()=>toast('Сведения о недвижимости не найдены'),
  choose:()=>modal('Документы и данные','','<button data-act="dismiss">Семья и дети ✓</button>'+route('child','Карточка ребёнка')),
  manual:()=>modal('Добавить вручную','',info('Свидетельство о браке')+info('Свидетельство о разводе')),
- request:()=>toast('Демо · Запрос не отправлен'),
- guide:()=>modal('Учётная запись ребёнка','Сначала заведите карточку ребёнка в своём личном кабинете. После подтверждения данных появится возможность создать его учётную запись.',route('child','Открыть карточку ребёнка'))
+ request:()=>toast('Демо · Запрос не отправлен')
 };
 document.addEventListener('pointerdown',e=>{if(e.target.closest('.compose button'))e.preventDefault()});
 document.addEventListener('click',e=>{
@@ -339,6 +406,8 @@ document.addEventListener('click',e=>{
  if(d.go)return go(d.go,!!btn.closest('aside'));
  if(d.info)return modal(d.info,'Этот экран не показан в записи. В макете доступен раздел «Семья и дети».',route('family','Семья и дети'));
  if(d.record){const [name,value,date]=records(children[selected])[d.record];return modal(name,(value||'Нет данных')+(date?'\nДата выдачи  '+date:'')+'\n\nДемонстрационные данные')}
+ if(d.group)return editSettings(d.group);
+ if(d.change!==undefined)return editor(Number(d.change));
  if(d.kid!==undefined){selected=Number(d.kid);return go('child')}
  if(d.digit!==undefined)return step(d.digit);
  if(d.story){const [title,img]=stories[d.story];return modal(title,'',d.story==='3'?'':'<img alt="" style="width:60%;border-radius:1rem;margin:1.5rem auto" src="'+img+'">')}

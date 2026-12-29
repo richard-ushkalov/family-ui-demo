@@ -1,5 +1,5 @@
 const prefix='family-ui-demo-'+self.registration.scope+'-';
-const cacheName=prefix+'v1';
+const cacheName=prefix+'v2';
 const files=['./','index.html','app.js','style.css','data.js','manifest.webmanifest',
  ...['icon-192','icon-512','all','auto','bot','car','docs','gpt','health','heart','home','key','loader','max','more','passport','services','story1','story2','story3','wallet'].map(name=>'assets/'+name+'.png'),
  'assets/Lato-Regular.ttf','assets/Lato-Bold.ttf'];
